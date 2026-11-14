@@ -35,6 +35,7 @@ import { setupSdsioConfigLifecycle } from './config/sdsioConfigLifecycle';
 import { registerSdsioConfigCommands } from './commands/sdsioConfigCommands';
 import { registerSdsioInterfaceCommands } from './commands/sdsioInterfaceCommands';
 import { registerSdsFileCommands } from './commands/sdsFileCommands';
+import { registerCompareCommands } from './commands/compareCommands';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -140,6 +141,11 @@ export function activate(context: vscode.ExtensionContext) {
 
     registerWorkspaceCommands({
         context,
+    });
+
+    registerCompareCommands({
+        context,
+        configManager,
     });
 
     // ── Diagnostics Commands (registered via registerWorkspaceCommands) ──

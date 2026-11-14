@@ -65,6 +65,12 @@
                 "icon": "$(preview)"
             },
             {
+                "command": "arm-sds.compareRecordings",
+                "title": "Compare SDS Recordings…",
+                "category": "SDS Tools",
+                "icon": "$(diff)"
+            },
+            {
                 "command": "arm-sds.exportCsv",
                 "title": "Export SDS to CSV",
                 "category": "SDS Tools",
@@ -292,6 +298,11 @@
                     "group": "2_export"
                 },
                 {
+                    "command": "arm-sds.compareRecordings",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "2_export@1"
+                },
+                {
                     "command": "arm-sds.deleteFile",
                     "when": "view == sdsExplorer && viewItem == sdsFile",
                     "group": "3_danger"
@@ -315,6 +326,11 @@
                 },
                 {
                     "command": "arm-sds.createMetadata",
+                    "when": "resourceExtname == .sds",
+                    "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.compareRecordings",
                     "when": "resourceExtname == .sds",
                     "group": "navigation"
                 }
