@@ -130,3 +130,31 @@ canvas {
     color: var(--vscode-errorForeground);
     margin-bottom: 16px;
 }
+.labels-panel {
+    border-top: 1px solid var(--vscode-panel-border);
+    max-height: 32vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.labels-list {
+    overflow-y: auto;
+    padding: 0 12px 6px;
+}
+
+.label-row {
+    display: grid;
+    grid-template-columns: minmax(120px, auto) minmax(150px, auto) 1fr auto auto;
+    align-items: center;
+    gap: 6px;
+    border-radius: 3px;
+}
+
+.label-row.selected {
+    background: var(--vscode-list-activeSelectionBackground);
+}
+
+.label-time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}

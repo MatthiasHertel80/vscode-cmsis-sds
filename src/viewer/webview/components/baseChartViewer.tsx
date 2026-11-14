@@ -87,6 +87,15 @@ export interface ChartSample {
     [key: string]: unknown;
 }
 
+export interface ChartRegion {
+    id: string;
+    start: number;
+    end: number;
+    color: string;
+    title: string;
+    selected?: boolean;
+}
+
 export interface BaseChartViewerProps {
     data: ChartSample[];
     xField?: string;
@@ -97,6 +106,12 @@ export interface BaseChartViewerProps {
     xRange?: [number, number];
     onCursorChange?: (x: number, block: number | null) => void;
     onZoomRangeChange?: (range: [number, number]) => void;
+    /** Shaded x-ranges drawn over the plot (e.g. labels). */
+    regions?: ChartRegion[] | undefined;
+    onRegionClick?: (id: string) => void;
+    /** When true, dragging across the plot selects an x-range instead of moving the cursor. */
+    selectionMode?: boolean;
+    onRangeSelect?: (start: number, end: number) => void;
     [key: string]: unknown;
 }
 
@@ -111,6 +126,10 @@ export const BaseChartViewer: React.FC<BaseChartViewerProps> = ({
     xRange,
     onCursorChange,
     onZoomRangeChange,
+    regions,
+    onRegionClick,
+    selectionMode = false,
+    onRangeSelect,
     ...rest
 }) => {
     type PlotRegion = { left: number; right: number; top: number; bottom: number };
@@ -544,11 +563,140 @@ export const BaseChartViewer: React.FC<BaseChartViewerProps> = ({
 
     const cursorLeftPx = cursorLeftFromX(highlightedX);
 
+    const [dragSelection, setDragSelection] = useState<{ from: number; to: number } | null>(null);
+
+    const pxFromX = useCallback((x: number) => {
+        if (!resolveXRange || !plotRegion) {
+            return null;
+        }
+        const span = resolveXRange[1] - resolveXRange[0];
+        const width = plotRegion.right - plotRegion.left;
+        if (span <= 0 || width <= 0) {
+            return null;
+        }
+        const px = plotRegion.left + width * ((x - resolveXRange[0]) / span);
+        return Math.min(plotRegion.right, Math.max(plotRegion.left, px));
+    }, [plotRegion, resolveXRange]);
+
+    const xFromLocalPx = useCallback((px: number) => {
+        if (!resolveXRange || !plotRegion) {
+            return null;
+        }
+        const width = plotRegion.right - plotRegion.left;
+        if (width <= 0) {
+            return null;
+        }
+        const clamped = Math.min(plotRegion.right, Math.max(plotRegion.left, px));
+        return resolveXRange[0] + (resolveXRange[1] - resolveXRange[0]) * ((clamped - plotRegion.left) / width);
+    }, [plotRegion, resolveXRange]);
+
+    const localPx = (event: React.PointerEvent<HTMLDivElement>) => {
+        const rect = containerRef.current?.getBoundingClientRect();
+        return rect ? event.clientX - rect.left : 0;
+    };
+
+    const onSelectPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.button !== 0) {
+            return;
+        }
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const px = localPx(event);
+        setDragSelection({ from: px, to: px });
+    };
+
+    const onSelectPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragSelection) {
+            return;
+        }
+        setDragSelection({ from: dragSelection.from, to: localPx(event) });
+    };
+
+    const onSelectPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragSelection) {
+            return;
+        }
+        event.currentTarget.releasePointerCapture(event.pointerId);
+        const to = localPx(event);
+        const a = xFromLocalPx(Math.min(dragSelection.from, to));
+        const b = xFromLocalPx(Math.max(dragSelection.from, to));
+        setDragSelection(null);
+        if (a !== null && b !== null && Math.abs(to - dragSelection.from) >= 3) {
+            onRangeSelect?.(a, b);
+        }
+    };
+
+    const visibleRegions = useMemo(() => {
+        if (!regions || !resolveXRange) {
+            return [];
+        }
+        return regions.filter(r => r.end >= resolveXRange[0] && r.start <= resolveXRange[1]);
+    }, [regions, resolveXRange]);
+
     return (
         <div ref={containerRef} style={{ position: 'relative', height: '100%' }} onWheel={handleWheel}>
             <div id='chart' style={{ height: '100%' }}>
                 <ChartLine {...config} onReady={mergedOnReady} ref={plotRef} />
             </div>
+            {plotRegion && visibleRegions.map(region => {
+                const left = pxFromX(region.start);
+                const right = pxFromX(region.end);
+                if (left === null || right === null) {
+                    return null;
+                }
+                return (
+                    <div
+                        key={region.id}
+                        title={region.title}
+                        onClick={() => onRegionClick?.(region.id)}
+                        style={{
+                            position: 'absolute',
+                            top: plotRegion.top,
+                            height: Math.max(0, plotRegion.bottom - plotRegion.top),
+                            left: left,
+                            width: Math.max(2, right - left),
+                            background: region.color,
+                            opacity: region.selected ? 0.35 : 0.18,
+                            outline: region.selected ? `1px solid ${region.color}` : 'none',
+                            // Regions must not swallow chart pointer events unless the user can act on them.
+                            pointerEvents: onRegionClick && !selectionMode ? 'auto' : 'none',
+                            cursor: onRegionClick ? 'pointer' : 'default',
+                            zIndex: 4,
+                        }}
+                    />
+                );
+            })}
+            {plotRegion && selectionMode && (
+                <div
+                    data-testid='range-select-overlay'
+                    onPointerDown={onSelectPointerDown}
+                    onPointerMove={onSelectPointerMove}
+                    onPointerUp={onSelectPointerUp}
+                    style={{
+                        position: 'absolute',
+                        top: plotRegion.top,
+                        height: Math.max(0, plotRegion.bottom - plotRegion.top),
+                        left: plotRegion.left,
+                        width: Math.max(0, plotRegion.right - plotRegion.left),
+                        cursor: 'crosshair',
+                        zIndex: 6,
+                    }}
+                />
+            )}
+            {plotRegion && dragSelection && (
+                <div
+                    style={{
+                        position: 'absolute',
+                        top: plotRegion.top,
+                        height: Math.max(0, plotRegion.bottom - plotRegion.top),
+                        left: Math.max(plotRegion.left, Math.min(dragSelection.from, dragSelection.to)),
+                        width: Math.abs(dragSelection.to - dragSelection.from),
+                        background: 'var(--vscode-editor-selectionBackground, rgba(80,140,255,0.3))',
+                        opacity: 0.5,
+                        pointerEvents: 'none',
+                        zIndex: 7,
+                    }}
+                />
+            )}
             {plotRegion && cursorLeftPx !== null && (
                 <div
                     style={{
