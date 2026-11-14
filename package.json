@@ -186,6 +186,18 @@
                 "title": "Open Metadata Information",
                 "category": "SDS Tools",
                 "icon": "$(edit)"
+            },
+            {
+                "command": "arm-sds.aiSummarize",
+                "title": "Summarize Recording with AI (Ollama)",
+                "category": "SDS",
+                "icon": "$(sparkle)"
+            },
+            {
+                "command": "arm-sds.aiSuggestLabels",
+                "title": "Suggest Labels with AI (Ollama)",
+                "category": "SDS",
+                "icon": "$(sparkle)"
             }
         ],
         "viewsContainers": {
@@ -311,6 +323,16 @@
                     "command": "arm-sds.openGroupMetadata",
                     "when": "view == sdsExplorer && viewItem == groupMetadata",
                     "group": "inline"
+                },
+                {
+                    "command": "arm-sds.aiSummarize",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "4_ai@0"
+                },
+                {
+                    "command": "arm-sds.aiSuggestLabels",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "4_ai@1"
                 }
             ],
             "explorer/context": [
@@ -328,6 +350,11 @@
                     "command": "arm-sds.createMetadata",
                     "when": "resourceExtname == .sds",
                     "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.aiSuggestLabels",
+                    "when": "resourceExtname == .sds",
+                    "group": "sds@4"
                 }
             ],
             "commandPalette": [
@@ -393,6 +420,24 @@
                     "default": "",
                     "description": "Relative path to the active .sdsio.yml configuration file",
                     "scope": "resource"
+                },
+                "arm-sds.ai.ollamaUrl": {
+                    "type": "string",
+                    "default": "http://127.0.0.1:11434",
+                    "scope": "machine",
+                    "markdownDescription": "URL of the local [Ollama](https://ollama.com) server used for AI summaries and label suggestions. Only loopback addresses are accepted unless `#arm-sds.ai.allowRemoteEndpoint#` is enabled. Workspace settings are ignored."
+                },
+                "arm-sds.ai.model": {
+                    "type": "string",
+                    "default": "llama3.2",
+                    "scope": "machine",
+                    "markdownDescription": "Ollama model name, e.g. `llama3.2` or `qwen2.5:7b`. Install it with `ollama pull <model>`."
+                },
+                "arm-sds.ai.allowRemoteEndpoint": {
+                    "type": "boolean",
+                    "default": false,
+                    "scope": "machine",
+                    "markdownDescription": "Allow `#arm-sds.ai.ollamaUrl#` to point to a non-local host. Recording statistics are then sent over the network."
                 }
             }
         },
