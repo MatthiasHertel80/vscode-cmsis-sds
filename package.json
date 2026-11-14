@@ -186,6 +186,24 @@
                 "title": "Open Metadata Information",
                 "category": "SDS Tools",
                 "icon": "$(edit)"
+            },
+            {
+                "command": "arm-sds.editTags",
+                "title": "Edit Tags…",
+                "category": "SDS",
+                "icon": "$(tag)"
+            },
+            {
+                "command": "arm-sds.searchRecordings",
+                "title": "Search Recordings…",
+                "category": "SDS",
+                "icon": "$(search)"
+            },
+            {
+                "command": "arm-sds.openDashboard",
+                "title": "Open Recordings Dashboard",
+                "category": "SDS",
+                "icon": "$(dashboard)"
             }
         ],
         "viewsContainers": {
@@ -274,6 +292,16 @@
                     "command": "arm-sds.exportDataset",
                     "when": "view == sdsExplorer",
                     "group": "2_dataset@0"
+                },
+                {
+                    "command": "arm-sds.searchRecordings",
+                    "when": "view == sdsExplorer",
+                    "group": "navigation@8"
+                },
+                {
+                    "command": "arm-sds.openDashboard",
+                    "when": "view == sdsExplorer",
+                    "group": "2_dataset@1"
                 }
             ],
             "view/item/context": [
@@ -311,6 +339,11 @@
                     "command": "arm-sds.openGroupMetadata",
                     "when": "view == sdsExplorer && viewItem == groupMetadata",
                     "group": "inline"
+                },
+                {
+                    "command": "arm-sds.editTags",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "1_view@9"
                 }
             ],
             "explorer/context": [
@@ -328,6 +361,11 @@
                     "command": "arm-sds.createMetadata",
                     "when": "resourceExtname == .sds",
                     "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.editTags",
+                    "when": "resourceExtname == .sds",
+                    "group": "sds@3"
                 }
             ],
             "commandPalette": [

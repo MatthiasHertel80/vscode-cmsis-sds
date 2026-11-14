@@ -51,6 +51,7 @@ const webviewBase = {
 const webviewEntries = [
     { entryPoints: ['src/viewer/webview/dataViewerApp.tsx'], outfile: 'out/dataViewerWebview.js' },
     { entryPoints: ['src/viewer/webview/mediaViewerApp.tsx'], outfile: 'out/mediaViewerWebview.js' },
+    { entryPoints: ['src/catalog/webview/dashboardApp.tsx'], outfile: 'out/dashboardWebview.js' },
 ];
 
 async function buildOnce() {
