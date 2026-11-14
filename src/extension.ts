@@ -39,6 +39,7 @@ import { registerDatasetCommands } from './commands/datasetCommands';
 import { registerCatalogCommands } from './catalog/catalogService';
 import { registerCompareCommands } from './commands/compareCommands';
 import { SdsRecordEditorProvider } from './editor/sdsRecordEditorProvider';
+import { SdsDspPanel } from './dsp/sdsDspPanel';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -170,6 +171,17 @@ export function activate(context: vscode.ExtensionContext) {
                     : (await vscode.window.showOpenDialog({ canSelectMany: false, filters: { 'SDS files': ['sds'] } }))?.[0];
             if (uri) {
                 await vscode.commands.executeCommand('vscode.openWith', uri, SdsRecordEditorProvider.viewType);
+            }
+        })
+    );
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand('arm-sds.openDspPipeline', async (arg?: { filePath?: string } | vscode.Uri) => {
+            try {
+                const filePath = arg instanceof vscode.Uri ? arg.fsPath : arg?.filePath;
+                await SdsDspPanel.createOrShow(context.extensionUri, configManager, filePath);
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to open the DSP pipeline: ${err instanceof Error ? err.message : String(err)}`);
             }
         })
     );
