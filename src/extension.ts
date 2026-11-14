@@ -40,6 +40,7 @@ import { registerCatalogCommands } from './catalog/catalogService';
 import { registerCompareCommands } from './commands/compareCommands';
 import { SdsRecordEditorProvider } from './editor/sdsRecordEditorProvider';
 import { SdsDspPanel } from './dsp/sdsDspPanel';
+import { registerAiCommands } from './ai/aiCommands';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -157,10 +158,16 @@ export function activate(context: vscode.ExtensionContext) {
         configManager,
     });
 
+    registerAiCommands({
+        context,
+        configManager,
+    });
+
     registerCatalogCommands({
         context,
         configManager,
     });
+
     context.subscriptions.push(SdsRecordEditorProvider.register(context, configManager));
     context.subscriptions.push(
         vscode.commands.registerCommand('arm-sds.openRecordEditor', async (arg?: { filePath?: string } | vscode.Uri) => {
