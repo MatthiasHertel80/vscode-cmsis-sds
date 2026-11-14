@@ -35,6 +35,7 @@ import { setupSdsioConfigLifecycle } from './config/sdsioConfigLifecycle';
 import { registerSdsioConfigCommands } from './commands/sdsioConfigCommands';
 import { registerSdsioInterfaceCommands } from './commands/sdsioInterfaceCommands';
 import { registerSdsFileCommands } from './commands/sdsFileCommands';
+import { SdsRecordEditorProvider } from './editor/sdsRecordEditorProvider';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -141,6 +142,20 @@ export function activate(context: vscode.ExtensionContext) {
     registerWorkspaceCommands({
         context,
     });
+
+    context.subscriptions.push(SdsRecordEditorProvider.register(context, configManager));
+    context.subscriptions.push(
+        vscode.commands.registerCommand('arm-sds.openRecordEditor', async (arg?: { filePath?: string } | vscode.Uri) => {
+            const uri = arg instanceof vscode.Uri
+                ? arg
+                : arg?.filePath
+                    ? vscode.Uri.file(arg.filePath)
+                    : (await vscode.window.showOpenDialog({ canSelectMany: false, filters: { 'SDS files': ['sds'] } }))?.[0];
+            if (uri) {
+                await vscode.commands.executeCommand('vscode.openWith', uri, SdsRecordEditorProvider.viewType);
+            }
+        })
+    );
 
     // ── Diagnostics Commands (registered via registerWorkspaceCommands) ──
 

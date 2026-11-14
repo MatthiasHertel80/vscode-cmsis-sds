@@ -45,6 +45,18 @@
         "redhat.vscode-yaml"
     ],
     "contributes": {
+        "customEditors": [
+            {
+                "viewType": "arm-sds.recordEditor",
+                "displayName": "SDS Record Editor",
+                "selector": [
+                    {
+                        "filenamePattern": "*.sds"
+                    }
+                ],
+                "priority": "option"
+            }
+        ],
         "commands": [
             {
                 "command": "arm-sds.openViewer",
@@ -63,6 +75,12 @@
                 "title": "Check Data File",
                 "category": "SDS Tools",
                 "icon": "$(preview)"
+            },
+            {
+                "command": "arm-sds.openRecordEditor",
+                "title": "Open in Record Editor",
+                "category": "SDS Tools",
+                "icon": "$(edit)"
             },
             {
                 "command": "arm-sds.exportCsv",
@@ -292,6 +310,11 @@
                     "group": "2_export"
                 },
                 {
+                    "command": "arm-sds.openRecordEditor",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "1_open@9"
+                },
+                {
                     "command": "arm-sds.deleteFile",
                     "when": "view == sdsExplorer && viewItem == sdsFile",
                     "group": "3_danger"
@@ -315,6 +338,11 @@
                 },
                 {
                     "command": "arm-sds.createMetadata",
+                    "when": "resourceExtname == .sds",
+                    "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.openRecordEditor",
                     "when": "resourceExtname == .sds",
                     "group": "navigation"
                 }
