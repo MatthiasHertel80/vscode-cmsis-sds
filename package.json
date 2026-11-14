@@ -204,6 +204,12 @@
                 "title": "Open Recordings Dashboard",
                 "category": "SDS",
                 "icon": "$(dashboard)"
+            },
+            {
+                "command": "arm-sds.compareRecordings",
+                "title": "Compare SDS Recordings…",
+                "category": "SDS Tools",
+                "icon": "$(diff)"
             }
         ],
         "viewsContainers": {
@@ -344,6 +350,11 @@
                     "command": "arm-sds.editTags",
                     "when": "view == sdsExplorer && viewItem == sdsFile",
                     "group": "1_view@9"
+                },
+                {
+                    "command": "arm-sds.compareRecordings",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "2_export@1"
                 }
             ],
             "explorer/context": [
@@ -366,6 +377,11 @@
                     "command": "arm-sds.editTags",
                     "when": "resourceExtname == .sds",
                     "group": "sds@3"
+                },
+                {
+                    "command": "arm-sds.compareRecordings",
+                    "when": "resourceExtname == .sds",
+                    "group": "navigation"
                 }
             ],
             "commandPalette": [

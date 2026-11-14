@@ -37,6 +37,7 @@ import { registerSdsioInterfaceCommands } from './commands/sdsioInterfaceCommand
 import { registerSdsFileCommands } from './commands/sdsFileCommands';
 import { registerDatasetCommands } from './commands/datasetCommands';
 import { registerCatalogCommands } from './catalog/catalogService';
+import { registerCompareCommands } from './commands/compareCommands';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -142,6 +143,11 @@ export function activate(context: vscode.ExtensionContext) {
 
     registerWorkspaceCommands({
         context,
+    });
+
+    registerCompareCommands({
+        context,
+        configManager,
     });
 
     registerDatasetCommands({
