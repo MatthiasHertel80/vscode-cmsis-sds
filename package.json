@@ -65,6 +65,12 @@
                 "icon": "$(preview)"
             },
             {
+                "command": "arm-sds.openDspPipeline",
+                "title": "Open DSP Pipeline",
+                "category": "SDS Tools",
+                "icon": "$(pulse)"
+            },
+            {
                 "command": "arm-sds.exportCsv",
                 "title": "Export SDS to CSV",
                 "category": "SDS Tools",
@@ -290,6 +296,11 @@
                     "command": "arm-sds.exportCsv",
                     "when": "view == sdsExplorer && viewItem == sdsFile",
                     "group": "2_export"
+                },
+                {
+                    "command": "arm-sds.openDspPipeline",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "2_export@2"
                 },
                 {
                     "command": "arm-sds.deleteFile",

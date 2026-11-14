@@ -35,6 +35,7 @@ import { setupSdsioConfigLifecycle } from './config/sdsioConfigLifecycle';
 import { registerSdsioConfigCommands } from './commands/sdsioConfigCommands';
 import { registerSdsioInterfaceCommands } from './commands/sdsioInterfaceCommands';
 import { registerSdsFileCommands } from './commands/sdsFileCommands';
+import { SdsDspPanel } from './dsp/sdsDspPanel';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -141,6 +142,17 @@ export function activate(context: vscode.ExtensionContext) {
     registerWorkspaceCommands({
         context,
     });
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand('arm-sds.openDspPipeline', async (arg?: { filePath?: string } | vscode.Uri) => {
+            try {
+                const filePath = arg instanceof vscode.Uri ? arg.fsPath : arg?.filePath;
+                await SdsDspPanel.createOrShow(context.extensionUri, configManager, filePath);
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to open the DSP pipeline: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        })
+    );
 
     // ── Diagnostics Commands (registered via registerWorkspaceCommands) ──
 
