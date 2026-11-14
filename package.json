@@ -65,6 +65,12 @@
                 "icon": "$(preview)"
             },
             {
+                "command": "arm-sds.exportDataset",
+                "title": "Export Labeled Dataset…",
+                "category": "SDS Tools",
+                "icon": "$(database)"
+            },
+            {
                 "command": "arm-sds.exportCsv",
                 "title": "Export SDS to CSV",
                 "category": "SDS Tools",
@@ -263,6 +269,11 @@
                     "command": "arm-sds.refreshExplorer",
                     "when": "view == sdsExplorer",
                     "group": "1_config2@0"
+                },
+                {
+                    "command": "arm-sds.exportDataset",
+                    "when": "view == sdsExplorer",
+                    "group": "2_dataset@0"
                 }
             ],
             "view/item/context": [
