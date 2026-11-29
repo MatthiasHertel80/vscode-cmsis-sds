@@ -165,6 +165,15 @@ Quick Open SDS File | Find SDS files in the workspace, select one with Quick Pic
 Initialize SDS Workspace | Open or create a workspace and ensure that it contains an `sds_recordings` directory.
 Show Diagnostics | Show the **Arm SDS** output channel.
 Clear Diagnostics Log | Clear the **Arm SDS** output channel.
+Export Labeled Dataset | Export labeled recordings as an ML dataset with train/validation/test splits, a `manifest.csv` and `dataset.json`.
+Compare SDS Recordings | Compare two recordings (timing, metadata, per-channel differences, frames) and open the result as a Markdown report.
+Open in Record Editor | Open an `.sds` file in the record editor to inspect, delete, trim or re-time records.
+Open DSP Pipeline | Build a filter chain for a sensor recording, preview it live and export it as CMSIS-DSP C code.
+Edit Tags | Add or change free-form tags for one or more selected recordings.
+Search Recordings | Search recordings by name, stream, channel, label category or `#tag`.
+Open Recordings Dashboard | Show all recordings with duration, size, labels, tags and problems in one table.
+Summarize Recording with AI (Ollama) | Ask a local Ollama model for a short summary of a sensor recording.
+Suggest Labels with AI (Ollama) | Ask a local Ollama model for label suggestions on unlabeled time ranges and add them after confirmation.
 
 ### View SDS data
 
@@ -176,6 +185,72 @@ image, and video. Related viewers synchronize by timestamp so you can correlate 
 ![Synchronized data and video](media/screenshots/data-video-telemetry.png)
 
 ![Synchronized data and audio](media/screenshots/data-audio.png)
+
+### Label recordings and export datasets
+
+In the SDS Viewer, open the **Labels** panel, choose or create a category, and drag across the chart to add a label.
+Labels are stored next to the recording, for example `Accel.0.sds.labels.json` for `Accel.0.sds`, and use the same time base as the chart. Notes can
+be added to every label.
+
+**Export Labeled Dataset** writes the labeled time ranges of the selected recordings to an output folder:
+
+```text
+<out>/<split>/<category>/<recording>__<label>__<n>.csv   sensor windows
+<out>/<split>/<category>/<recording>__f<frame>.png       image and video frames
+<out>/manifest.csv                                       one row per example
+<out>/dataset.json                                       settings, counts and warnings
+```
+
+You choose the split ratios and a seed (for example `70/15/15 42`) and an optional window length in seconds. The same
+inputs and seed always give the same split. By default all examples of one recording go to the same split, so
+neighbouring windows cannot leak between training and validation data. The folder layout works with ImageFolder-style
+loaders and plain CSV readers.
+
+### Compare recordings
+
+Select two `.sds` files and run **Compare SDS Recordings**. The report lists timing (duration, record intervals,
+jitter, non-monotonic timestamps), metadata differences, and per-channel statistics. Channels are aligned on the time since each
+recording's first sample. For image and video streams, it counts identical frames.
+
+### Edit records
+
+**Open in Record Editor** shows the records of an `.sds` file page by page with timestamp, interval, size and a decoded
+preview. You can jump to a time, delete selected records, trim the file to a range, and shift all timestamps. Edits
+support undo and redo and are written atomically when you save.
+
+### DSP pipeline and C export
+
+**Open DSP Pipeline** opens a sensor recording with a chain of processing blocks: Butterworth low-, high-, band-pass and
+band-stop filters, moving average, DC removal, gain and offset. The chart shows the input and output while you change
+parameters. Pipelines can be saved and loaded as JSON. **Export C (CMSIS-DSP)** generates C code that uses
+`arm_biquad_cascade_df2T_f32`, `arm_scale_f32` and `arm_offset_f32`, so the same processing runs on the target.
+
+### Tags, search and dashboard
+
+**Edit Tags** assigns tags to the selected recordings. Tags are stored in `.vscode/sds-tags.json` with paths relative
+to the workspace, so they can be committed with the recordings. **Search Recordings** filters by path, stream, media type,
+description, channel and label category; write `#tag` to require a tag. All words must match. **Open Recordings Dashboard** shows totals, labeled time per category, and a table of all recordings with problems such as missing metadata or truncated records.
+
+### AI assistance with Ollama
+
+The AI commands use a local [Ollama](https://ollama.com) installation. Install Ollama, pull a model (for example
+`ollama pull llama3.2`), and keep `ollama serve` running.
+
+- **Summarize Recording with AI** writes a short summary of phases, anomalies and next checks, and opens it as
+  Markdown.
+- **Suggest Labels with AI** proposes labels for unlabeled time ranges. Suggestions use existing categories, never
+  overlap your labels, and are only added after you confirm. They are marked "AI suggestion" in the notes.
+
+The model receives only per-window statistics (mean, standard deviation, minimum, maximum), channel names and label
+categories, never the raw samples. Its answers are validated before they are shown or saved.
+
+Setting | Default | Description
+--- | --- | ---
+`arm-sds.ai.ollamaUrl` | `http://127.0.0.1:11434` | Ollama endpoint. Only loopback addresses are accepted unless remote endpoints are allowed.
+`arm-sds.ai.model` | `llama3.2` | Ollama model name.
+`arm-sds.ai.allowRemoteEndpoint` | `false` | Allow an endpoint on another machine. Recording statistics are then sent over the network.
+
+These settings are read from your user settings only. A workspace cannot redirect recording data to another server.
 
 ### User flags
 
