@@ -578,6 +578,7 @@
         "test:unit": "vitest run --config vitest.config.ts --coverage",
         "pretest:e2e": "npm run compile:webviews",
         "test:e2e": "npx playwright test --config=playwright.config.ts",
+        "test:vscode": "node esbuild.js && node test/vscode/run.mjs",
         "copyright:check": "tsx scripts/copyright-manager.ts --mode=check --include=src/**/*.ts,scripts/**/*.ts --exclude=**/node_modules/**,coverage/**,dist/**,tools/**,out/**",
         "copyright:fix": "tsx scripts/copyright-manager.ts --mode=fix --include=src/**/*.ts,scripts/**/*.ts --exclude=**/node_modules/**,coverage/**,dist/**,tools/**,out/**",
         "tpip:report": "tsx scripts/tpip-reporter --header docs/tpip-header.md docs/third-party-licenses.json TPIP.md",
