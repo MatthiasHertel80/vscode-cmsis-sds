@@ -40,12 +40,25 @@ import { WebviewMessage } from '../webview/protocol';
 import {
     buildViewerWebviewHtml,
     registerViewerWebview,
+    registerFileRefresh,
     registerMetadataRefresh,
     registerSdsRefresh,
     readSdsAppend,
     resolveMetadataPathForSdsFile,
 } from './viewerPanelUtils';
 import type { SdsioConfigManager } from '../controller/sdsioConfigManager';
+import {
+    SdsLabelSet,
+    addCategory,
+    addLabel,
+    emptyLabelSet,
+    labelsPathFor,
+    loadLabelSet,
+    removeCategory,
+    removeLabel,
+    saveLabelSet,
+    updateLabel,
+} from '../labeling/labelStore';
 
 type VisibleRangeRequest = {
     command: 'requestVisibleRangeData';
@@ -74,6 +87,7 @@ export class SdsViewerPanel {
     private stats: ReturnType<typeof getSdsFileStats> | undefined;
     private metadata: SdsMetadata | undefined;
     private hasViewerState = false;
+    private labelSet: SdsLabelSet = emptyLabelSet();
     private parsedFile: SdsParsedFile | undefined;
 
     public static createOrShow(
@@ -147,6 +161,8 @@ export class SdsViewerPanel {
         this.disposables.push(registerViewerWebview(this.webview));
 
         this.panel.iconPath = new vscode.ThemeIcon('graph-line');
+        this.reloadLabels(false);
+        this.disposables.push(registerFileRefresh(labelsPathFor(this.sdsFilePath), () => this.reloadLabels(true)));
         this.update();
         this.disposables.push(registerMetadataRefresh(this.panel, this.metadataPath, () => this.update(true)));
         this.disposables.push(registerSdsRefresh(this.sdsFilePath, reset => this.update(true, reset)));
@@ -168,6 +184,13 @@ export class SdsViewerPanel {
                     break;
                 case 'refresh':
                     this.update();
+                    break;
+                case 'labels:add':
+                case 'labels:update':
+                case 'labels:delete':
+                case 'labels:addCategory':
+                case 'labels:removeCategory':
+                    this.applyLabelCommand(message);
                     break;
                 case 'requestVisibleRangeData': {
                     const req = message as unknown as VisibleRangeRequest;
@@ -256,6 +279,7 @@ export class SdsViewerPanel {
                 domainEnd,
                 fileName: path.basename(this.sdsFilePath),
                 decimationPreset: ViewerSettings.getDecimationPreset(),
+                labels: this.labelSet,
             };
             if (inPlace && this.hasViewerState) {
                 void this.panel.webview.postMessage({ command: 'viewerStateChanged', payload: initialState, live: append, reset: fileReset === true });
@@ -272,6 +296,64 @@ export class SdsViewerPanel {
                 this.hasViewerState = false;
             }
         }
+    }
+
+    private applyLabelCommand(message: WebviewMessage): void {
+        const payload = (message.payload ?? {}) as Record<string, unknown>;
+        const id = typeof payload.id === 'string' ? payload.id : '';
+        let next: SdsLabelSet;
+        switch (message.command) {
+            case 'labels:add':
+                next = addLabel(this.labelSet, {
+                    category: payload.category as string,
+                    startTimeSeconds: payload.startTimeSeconds as number,
+                    endTimeSeconds: payload.endTimeSeconds as number,
+                    ...(typeof payload.notes === 'string' ? { notes: payload.notes } : {}),
+                }).set;
+                break;
+            case 'labels:update': {
+                const patch = (payload.patch ?? {}) as Record<string, unknown>;
+                next = updateLabel(this.labelSet, id, {
+                    ...(typeof patch.category === 'string' ? { category: patch.category } : {}),
+                    ...(typeof patch.startTimeSeconds === 'number' ? { startTimeSeconds: patch.startTimeSeconds } : {}),
+                    ...(typeof patch.endTimeSeconds === 'number' ? { endTimeSeconds: patch.endTimeSeconds } : {}),
+                    ...(typeof patch.notes === 'string' ? { notes: patch.notes } : {}),
+                });
+                break;
+            }
+            case 'labels:delete':
+                next = removeLabel(this.labelSet, id);
+                break;
+            case 'labels:addCategory':
+                next = addCategory(this.labelSet, payload.name);
+                break;
+            case 'labels:removeCategory':
+                next = removeCategory(this.labelSet, String(payload.name ?? ''));
+                break;
+            default:
+                return;
+        }
+        this.labelSet = saveLabelSet(this.sdsFilePath, next);
+        this.postLabels();
+    }
+
+    private reloadLabels(post: boolean): void {
+        try {
+            const loaded = loadLabelSet(this.sdsFilePath);
+            if (JSON.stringify(loaded) === JSON.stringify(this.labelSet)) {
+                return;
+            }
+            this.labelSet = loaded;
+            if (post) {
+                this.postLabels();
+            }
+        } catch (err) {
+            void vscode.window.showWarningMessage(`SDS labels could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+
+    private postLabels(): void {
+        void this.panel.webview.postMessage({ command: 'labelsChanged', payload: this.labelSet });
     }
 
     private getVisibleRangeSamples(viewStart: number, viewEnd: number, plotWidth: number, quality: 'low' | 'high'): SdsDecodedSample[] {

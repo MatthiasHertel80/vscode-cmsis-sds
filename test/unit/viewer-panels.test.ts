@@ -75,6 +75,7 @@ const viewerUtilsMockState = vi.hoisted(() => ({
     })),
     registerViewerWebview: vi.fn(() => ({ dispose: vi.fn() })),
     registerMetadataRefresh: vi.fn((_panel: unknown, _metadataPath: string | undefined, _onChange: () => void) => ({ dispose: vi.fn() })),
+    registerFileRefresh: vi.fn((_filePath: string, _onChange: () => void) => ({ dispose: vi.fn() })),
     registerSdsRefresh: vi.fn((_filePath: string, _onChange: (reset: boolean) => void) => ({ dispose: vi.fn() })),
     readSdsAppend: vi.fn(),
     resolveMetadataPathForSdsFile: vi.fn(),
@@ -156,6 +157,7 @@ vi.mock('vscode', () => {
             },
             createWebviewPanel: vscodeMockState.createWebviewPanelMock,
             showErrorMessage: vscodeMockState.showErrorMessageMock,
+            showWarningMessage: vscodeMockState.showErrorMessageMock,
         },
     };
 });
@@ -176,6 +178,7 @@ vi.mock('../../src/viewer/viewerPanelUtils', () => ({
     buildViewerWebviewHtml: viewerUtilsMockState.buildViewerWebviewHtml,
     registerViewerWebview: viewerUtilsMockState.registerViewerWebview,
     registerMetadataRefresh: viewerUtilsMockState.registerMetadataRefresh,
+    registerFileRefresh: viewerUtilsMockState.registerFileRefresh,
     registerSdsRefresh: viewerUtilsMockState.registerSdsRefresh,
     readSdsAppend: viewerUtilsMockState.readSdsAppend,
     resolveMetadataPathForSdsFile: viewerUtilsMockState.resolveMetadataPathForSdsFile,
@@ -521,6 +524,46 @@ describe('SdsViewerPanel', () => {
         SdsViewerPanel.createOrShow(vscode.Uri.file('/extension'), sdsPath);
 
         expect(initialState(latestPanel())).toEqual({ error: 'cannot parse', sdsFilePath: sdsPath });
+    });
+    it('creates, edits and deletes labels through webview messages and persists them', async () => {
+        const sdsPath = path.join(tmpDir, 'stream.0.sds');
+        fs.writeFileSync(sdsPath, '');
+        const labelsPath = `${sdsPath}.labels.json`;
+        fs.writeFileSync(labelsPath, JSON.stringify({ categories: ['idle'], labels: [] }));
+
+        SdsViewerPanel.createOrShow(vscode.Uri.file('/extension'), sdsPath);
+        const panel = latestPanel();
+        expect(initialState(panel).labels).toMatchObject({ categories: ['idle'], labels: [] });
+        expect(viewerUtilsMockState.registerFileRefresh).toHaveBeenCalledWith(labelsPath, expect.any(Function));
+
+        await dispatchMessage(panel, { command: 'labels:addCategory', payload: { name: 'walk' } });
+        await dispatchMessage(panel, { command: 'labels:add', payload: { category: 'walk', startTimeSeconds: 0.5, endTimeSeconds: 0.25 } });
+        let saved = JSON.parse(fs.readFileSync(labelsPath, 'utf-8'));
+        expect(saved.categories).toEqual(['idle', 'walk']);
+        expect(saved.labels).toEqual([expect.objectContaining({ category: 'walk', startTimeSeconds: 0.25, endTimeSeconds: 0.5 })]);
+
+        const id = saved.labels[0].id as string;
+        await dispatchMessage(panel, { command: 'labels:update', payload: { id, patch: { notes: 'hello', category: 'idle' } } });
+        saved = JSON.parse(fs.readFileSync(labelsPath, 'utf-8'));
+        expect(saved.labels[0]).toMatchObject({ id, category: 'idle', notes: 'hello' });
+
+        const posted = panel.webview.postMessage as unknown as { mock: { calls: Array<[{ command?: string }]> } };
+        expect(posted.mock.calls.some(([msg]) => msg.command === 'labelsChanged')).toBe(true);
+
+        await dispatchMessage(panel, { command: 'labels:delete', payload: { id } });
+        saved = JSON.parse(fs.readFileSync(labelsPath, 'utf-8'));
+        expect(saved.labels).toEqual([]);
+    });
+
+    it('reports invalid label commands instead of writing them', async () => {
+        const sdsPath = path.join(tmpDir, 'stream.0.sds');
+        fs.writeFileSync(sdsPath, '');
+        SdsViewerPanel.createOrShow(vscode.Uri.file('/extension'), sdsPath);
+        const panel = latestPanel();
+
+        await dispatchMessage(panel, { command: 'labels:add', payload: { category: '', startTimeSeconds: 'x', endTimeSeconds: 1 } });
+        expect(vscodeMockState.showErrorMessageMock).toHaveBeenCalledWith(expect.stringContaining('Invalid label'));
+        expect(fs.existsSync(`${sdsPath}.labels.json`)).toBe(false);
     });
 });
 

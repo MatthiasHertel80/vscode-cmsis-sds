@@ -22,6 +22,7 @@ import * as path from 'path';
 const monitorStartMock = vi.fn(async () => undefined);
 const createTreeViewMock = vi.fn();
 const registerWebviewPanelSerializerMock = vi.fn(() => ({ dispose: vi.fn() }));
+const registerCustomEditorProviderMock = vi.fn(() => ({ dispose: vi.fn() }));
 const executeCommandMock = vi.fn(async () => undefined);
 const registerCommandMock = vi.fn((_id: string, callback: (...args: unknown[]) => unknown) => callback);
 const onDidChangeConfigurationMock = vi.fn(() => ({ dispose: vi.fn() }));
@@ -69,10 +70,18 @@ vi.mock('vscode', () => {
         dispose: vi.fn(),
     }));
 
+    class EventEmitter {
+        event = vi.fn();
+        fire = vi.fn();
+        dispose = vi.fn();
+    }
+
     return {
+        EventEmitter,
         window: {
             createTreeView: createTreeViewMock,
             registerWebviewPanelSerializer: registerWebviewPanelSerializerMock,
+            registerCustomEditorProvider: registerCustomEditorProviderMock,
             showErrorMessage: vi.fn(),
             showWarningMessage: vi.fn(),
             showInformationMessage: vi.fn(),
@@ -209,6 +218,20 @@ describe('activate integration wiring', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         checkboxHandler = undefined;
+    });
+
+    it('registers the SDS record editor as an optional custom editor', async () => {
+        const extension = await import('../../src/extension');
+        const context = {
+            subscriptions: [] as Array<{ dispose?: () => void }>,
+            extensionPath: 'c:/workspace/ext',
+            extensionUri: { fsPath: 'c:/workspace/ext' },
+        };
+        extension.activate(context as never);
+        expect(registerCustomEditorProviderMock).toHaveBeenCalledWith('arm-sds.recordEditor', expect.anything(), expect.objectContaining({
+            supportsMultipleEditorsPerDocument: true,
+        }));
+        expect(context.subscriptions).toContain(registerCustomEditorProviderMock.mock.results[0].value);
     });
 
     it('creates only sdsExplorer tree and routes checkbox changes to sdsFlag items', async () => {

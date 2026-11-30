@@ -19,13 +19,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WebviewMessenger, getInitialState } from '../../webview/bridge';
 import { SdsFileStats, SdsMetadata } from '../../sds';
-import { Button, Col, ConfigProvider, Row, Slider, theme } from 'antd';
-import { ExpandOutlined, ExportOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons';
+import { Button, Col, ConfigProvider, Row, Slider, message as toast, theme } from 'antd';
+import { ExpandOutlined, ExportOutlined, TagsOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons';
 import { BroadcastMessage, getIndexedSdsSuffix, Message, ViewerStateChangedMessage, WebviewMessage } from '../../webview/protocol';
 import { broadcastMessage, setState } from '../../webview/vscode-api';
 import { decimateExtremaSeries, DecimationPreset } from './components/decimation';
 import { getIsDarkTheme, sliderStyle, statsTitleStyle, statsValueStyle } from '../../webview/utilities';
-import { BaseChartViewer, ChartSample } from './components/baseChartViewer';
+import { BaseChartViewer, ChartRegion, ChartSample } from './components/baseChartViewer';
+import { LabelsPanel, colorForCategory } from './components/labelsPanel';
+import type { SdsLabel, SdsLabelSet } from '../../labeling/labelStore';
 import { useViewportRange } from './components/useViewportRange';
 
 type Sample = { timestamp: number; timeSeconds: number; values: Record<string, number>, index: number };
@@ -41,8 +43,11 @@ type InitialState = {
     fileName?: string;
     sdsFilePath?: string;
     metadataPath?: string;
+    labels?: SdsLabelSet;
     error?: string;
 };
+
+const EMPTY_LABELS: SdsLabelSet = { version: 1, categories: [], labels: [], modifiedAt: '' };
 
 type VisibleRangeRequestMessage = {
     command: 'requestVisibleRangeData';
@@ -107,6 +112,29 @@ function DataViewerApp() {
 
     const onExport = () => messenger.send({ command: 'exportCsv' });
 
+    const [labelSet, setLabelSet] = useState<SdsLabelSet>(() => initial.labels ?? EMPTY_LABELS);
+    const [showLabels, setShowLabels] = useState(() => (initial.labels?.labels.length ?? 0) > 0);
+    const [labelMode, setLabelMode] = useState(false);
+    const [activeCategory, setActiveCategory] = useState<string | null>(() => initial.labels?.categories[0] ?? null);
+    const [selectedLabelId, setSelectedLabelId] = useState<string | null>(null);
+
+    const onRangeSelect = useCallback((start: number, end: number) => {
+        if (!activeCategory) {
+            void toast.warning('Choose a label category first.');
+            return;
+        }
+        messenger.send({ command: 'labels:add', payload: { category: activeCategory, startTimeSeconds: start, endTimeSeconds: end } });
+    }, [activeCategory]);
+
+    const labelRegions = useMemo<ChartRegion[]>(() => labelSet.labels.map(label => ({
+        id: label.id,
+        start: label.startTimeSeconds,
+        end: label.endTimeSeconds,
+        color: colorForCategory(labelSet.categories, label.category),
+        title: `${label.category}: ${label.startTimeSeconds.toFixed(3)}–${label.endTimeSeconds.toFixed(3)} s${label.notes ? `\n${label.notes}` : ''}`,
+        selected: label.id === selectedLabelId,
+    })), [labelSet, selectedLabelId]);
+
     const requestVisibleRangeData = useCallback((start: number, end: number, quality: 'low' | 'high') => {
         const rangeStart = Math.min(start, end);
         const rangeEnd = Math.max(start, end);
@@ -162,6 +190,14 @@ function DataViewerApp() {
             }
 
             const msg = event.data as Message;
+
+            if (msg.command === 'labelsChanged') {
+                const next = msg.payload as SdsLabelSet | undefined;
+                if (next && Array.isArray(next.labels) && Array.isArray(next.categories)) {
+                    setLabelSet(next);
+                }
+                return;
+            }
 
             if (msg.command === 'viewerStateChanged') {
                 const update = msg as ViewerStateChangedMessage<InitialState>;
@@ -393,6 +429,10 @@ function DataViewerApp() {
                 <Col style={statsTitleStyle}>Interval</Col>
                 <Col style={statsValueStyle}>{stats.recordingIntervalMs || 0} ms / {metadata?.sds ? metadata.sds['sample-frequency'] : 0}Hz</Col>
                 <Col flex="auto" style={{ textAlign: 'right' }}>
+                    <Button type={showLabels ? 'link' : 'text'} icon={<TagsOutlined />} size='small' title='Show labels' onClick={() => {
+                        setShowLabels(v => !v);
+                        setLabelMode(false);
+                    }}>Labels ({labelSet.labels.length})</Button>
                     <Button type='text' icon={<ExportOutlined />} size='small' title='Export CSV' onClick={onExport}>Export</Button>
                 </Col>
             </Row>
@@ -410,6 +450,10 @@ function DataViewerApp() {
                     onZoomRangeChange={(range) => setViewRangeClamped(range[0], range[1])}
                     theme={getIsDarkTheme() ? 'classicDark' : 'classic'}
                     tooltip={tooltip}
+                    regions={showLabels ? labelRegions : undefined}
+                    onRegionClick={setSelectedLabelId}
+                    selectionMode={showLabels && labelMode}
+                    onRangeSelect={onRangeSelect}
                 />
             </div>
             <Row className='controls' gutter={12}>
@@ -433,6 +477,29 @@ function DataViewerApp() {
                     <Button icon={<ExpandOutlined />} type='text' title='Fit to Window' onClick={onFit}></Button>
                 </Col>
             </Row>
+            {showLabels && (
+                <LabelsPanel
+                    labelSet={labelSet}
+                    labelMode={labelMode}
+                    onLabelModeChange={setLabelMode}
+                    activeCategory={activeCategory}
+                    onActiveCategoryChange={setActiveCategory}
+                    selectedId={selectedLabelId}
+                    onSelect={(label: SdsLabel) => {
+                        setSelectedLabelId(label.id);
+                        const pad = Math.max((label.endTimeSeconds - label.startTimeSeconds) * 0.25, sliderStep * 10);
+                        setViewRangeClamped(label.startTimeSeconds - pad, label.endTimeSeconds + pad);
+                    }}
+                    onAddCategory={name => messenger.send({ command: 'labels:addCategory', payload: { name } })}
+                    onUpdate={(id, patch) => messenger.send({ command: 'labels:update', payload: { id, patch } })}
+                    onDelete={id => {
+                        if (selectedLabelId === id) {
+                            setSelectedLabelId(null);
+                        }
+                        messenger.send({ command: 'labels:delete', payload: { id } });
+                    }}
+                />
+            )}
         </div>
     );
 }

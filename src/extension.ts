@@ -35,6 +35,12 @@ import { setupSdsioConfigLifecycle } from './config/sdsioConfigLifecycle';
 import { registerSdsioConfigCommands } from './commands/sdsioConfigCommands';
 import { registerSdsioInterfaceCommands } from './commands/sdsioInterfaceCommands';
 import { registerSdsFileCommands } from './commands/sdsFileCommands';
+import { registerDatasetCommands } from './commands/datasetCommands';
+import { registerCatalogCommands } from './catalog/catalogService';
+import { registerCompareCommands } from './commands/compareCommands';
+import { SdsRecordEditorProvider } from './editor/sdsRecordEditorProvider';
+import { SdsDspPanel } from './dsp/sdsDspPanel';
+import { registerAiCommands } from './ai/aiCommands';
 import { registerWorkspaceCommands } from './commands/workspaceCommands';
 import { SdsMediaViewerPanel } from './viewer/sdsMediaViewerPanel';
 import { SdsViewerPanel } from './viewer/sdsViewerPanel';
@@ -141,6 +147,51 @@ export function activate(context: vscode.ExtensionContext) {
     registerWorkspaceCommands({
         context,
     });
+
+    registerCompareCommands({
+        context,
+        configManager,
+    });
+
+    registerDatasetCommands({
+        context,
+        configManager,
+    });
+
+    registerAiCommands({
+        context,
+        configManager,
+    });
+
+    registerCatalogCommands({
+        context,
+        configManager,
+    });
+
+    context.subscriptions.push(SdsRecordEditorProvider.register(context, configManager));
+    context.subscriptions.push(
+        vscode.commands.registerCommand('arm-sds.openRecordEditor', async (arg?: { filePath?: string } | vscode.Uri) => {
+            const uri = arg instanceof vscode.Uri
+                ? arg
+                : arg?.filePath
+                    ? vscode.Uri.file(arg.filePath)
+                    : (await vscode.window.showOpenDialog({ canSelectMany: false, filters: { 'SDS files': ['sds'] } }))?.[0];
+            if (uri) {
+                await vscode.commands.executeCommand('vscode.openWith', uri, SdsRecordEditorProvider.viewType);
+            }
+        })
+    );
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand('arm-sds.openDspPipeline', async (arg?: { filePath?: string } | vscode.Uri) => {
+            try {
+                const filePath = arg instanceof vscode.Uri ? arg.fsPath : arg?.filePath;
+                await SdsDspPanel.createOrShow(context.extensionUri, configManager, filePath);
+            } catch (err) {
+                vscode.window.showErrorMessage(`Failed to open the DSP pipeline: ${err instanceof Error ? err.message : String(err)}`);
+            }
+        })
+    );
 
     // ── Diagnostics Commands (registered via registerWorkspaceCommands) ──
 

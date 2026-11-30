@@ -180,6 +180,60 @@
                 "title": "Open Metadata Information",
                 "category": "SDS Tools",
                 "icon": "$(edit)"
+            },
+            {
+                "command": "arm-sds.exportDataset",
+                "title": "Export Labeled Dataset…",
+                "category": "SDS Tools",
+                "icon": "$(database)"
+            },
+            {
+                "command": "arm-sds.compareRecordings",
+                "title": "Compare SDS Recordings…",
+                "category": "SDS Tools",
+                "icon": "$(diff)"
+            },
+            {
+                "command": "arm-sds.openRecordEditor",
+                "title": "Open in Record Editor",
+                "category": "SDS Tools",
+                "icon": "$(edit)"
+            },
+            {
+                "command": "arm-sds.openDspPipeline",
+                "title": "Open DSP Pipeline",
+                "category": "SDS Tools",
+                "icon": "$(pulse)"
+            },
+            {
+                "command": "arm-sds.editTags",
+                "title": "Edit Tags…",
+                "category": "SDS",
+                "icon": "$(tag)"
+            },
+            {
+                "command": "arm-sds.searchRecordings",
+                "title": "Search Recordings…",
+                "category": "SDS",
+                "icon": "$(search)"
+            },
+            {
+                "command": "arm-sds.openDashboard",
+                "title": "Open Recordings Dashboard",
+                "category": "SDS",
+                "icon": "$(dashboard)"
+            },
+            {
+                "command": "arm-sds.aiSummarize",
+                "title": "Summarize Recording with AI (Ollama)",
+                "category": "SDS",
+                "icon": "$(sparkle)"
+            },
+            {
+                "command": "arm-sds.aiSuggestLabels",
+                "title": "Suggest Labels with AI (Ollama)",
+                "category": "SDS",
+                "icon": "$(sparkle)"
             }
         ],
         "viewsContainers": {
@@ -263,6 +317,21 @@
                     "command": "arm-sds.refreshExplorer",
                     "when": "view == sdsExplorer",
                     "group": "1_config2@0"
+                },
+                {
+                    "command": "arm-sds.exportDataset",
+                    "when": "view == sdsExplorer",
+                    "group": "2_dataset@0"
+                },
+                {
+                    "command": "arm-sds.searchRecordings",
+                    "when": "view == sdsExplorer",
+                    "group": "navigation@8"
+                },
+                {
+                    "command": "arm-sds.openDashboard",
+                    "when": "view == sdsExplorer",
+                    "group": "2_dataset@1"
                 }
             ],
             "view/item/context": [
@@ -300,6 +369,36 @@
                     "command": "arm-sds.openGroupMetadata",
                     "when": "view == sdsExplorer && viewItem == groupMetadata",
                     "group": "inline"
+                },
+                {
+                    "command": "arm-sds.compareRecordings",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "2_export@1"
+                },
+                {
+                    "command": "arm-sds.openRecordEditor",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "1_open@9"
+                },
+                {
+                    "command": "arm-sds.openDspPipeline",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "2_export@2"
+                },
+                {
+                    "command": "arm-sds.editTags",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "1_view@9"
+                },
+                {
+                    "command": "arm-sds.aiSummarize",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "4_ai@0"
+                },
+                {
+                    "command": "arm-sds.aiSuggestLabels",
+                    "when": "view == sdsExplorer && viewItem == sdsFile",
+                    "group": "4_ai@1"
                 }
             ],
             "explorer/context": [
@@ -317,6 +416,26 @@
                     "command": "arm-sds.createMetadata",
                     "when": "resourceExtname == .sds",
                     "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.compareRecordings",
+                    "when": "resourceExtname == .sds",
+                    "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.openRecordEditor",
+                    "when": "resourceExtname == .sds",
+                    "group": "navigation"
+                },
+                {
+                    "command": "arm-sds.editTags",
+                    "when": "resourceExtname == .sds",
+                    "group": "sds@3"
+                },
+                {
+                    "command": "arm-sds.aiSuggestLabels",
+                    "when": "resourceExtname == .sds",
+                    "group": "sds@4"
                 }
             ],
             "commandPalette": [
@@ -382,6 +501,24 @@
                     "default": "",
                     "description": "Relative path to the active .sdsio.yml configuration file",
                     "scope": "resource"
+                },
+                "arm-sds.ai.ollamaUrl": {
+                    "type": "string",
+                    "default": "http://127.0.0.1:11434",
+                    "scope": "machine",
+                    "markdownDescription": "URL of the local [Ollama](https://ollama.com) server used for AI summaries and label suggestions. Only loopback addresses are accepted unless `#arm-sds.ai.allowRemoteEndpoint#` is enabled. Workspace settings are ignored."
+                },
+                "arm-sds.ai.model": {
+                    "type": "string",
+                    "default": "llama3.2",
+                    "scope": "machine",
+                    "markdownDescription": "Ollama model name, e.g. `llama3.2` or `qwen2.5:7b`. Install it with `ollama pull <model>`."
+                },
+                "arm-sds.ai.allowRemoteEndpoint": {
+                    "type": "boolean",
+                    "default": false,
+                    "scope": "machine",
+                    "markdownDescription": "Allow `#arm-sds.ai.ollamaUrl#` to point to a non-local host. Recording statistics are then sent over the network."
                 }
             }
         },
@@ -407,7 +544,19 @@
                     "fontCharacter": "\\E000"
                 }
             }
-        }
+        },
+        "customEditors": [
+            {
+                "viewType": "arm-sds.recordEditor",
+                "displayName": "SDS Record Editor",
+                "selector": [
+                    {
+                        "filenamePattern": "*.sds"
+                    }
+                ],
+                "priority": "option"
+            }
+        ]
     },
     "scripts": {
         "all": "npm install && npm run download-tools && npm run test",
@@ -429,6 +578,7 @@
         "test:unit": "vitest run --config vitest.config.ts --coverage",
         "pretest:e2e": "npm run compile:webviews",
         "test:e2e": "npx playwright test --config=playwright.config.ts",
+        "test:vscode": "node esbuild.js && node test/vscode/run.mjs",
         "copyright:check": "tsx scripts/copyright-manager.ts --mode=check --include=src/**/*.ts,scripts/**/*.ts --exclude=**/node_modules/**,coverage/**,dist/**,tools/**,out/**",
         "copyright:fix": "tsx scripts/copyright-manager.ts --mode=fix --include=src/**/*.ts,scripts/**/*.ts --exclude=**/node_modules/**,coverage/**,dist/**,tools/**,out/**",
         "tpip:report": "tsx scripts/tpip-reporter --header docs/tpip-header.md docs/third-party-licenses.json TPIP.md",

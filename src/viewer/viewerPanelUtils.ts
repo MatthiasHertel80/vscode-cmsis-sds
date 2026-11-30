@@ -122,6 +122,17 @@ export function resolveMetadataPathForSdsFile(
     return undefined;
 }
 
+/** Calls `onChange` when the given file is created, changed or deleted outside the panel. */
+export function registerFileRefresh(filePath: string, onChange: () => void): vscode.Disposable {
+    const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(path.dirname(filePath)), path.basename(filePath))
+    );
+    watcher.onDidCreate(onChange);
+    watcher.onDidChange(onChange);
+    watcher.onDidDelete(onChange);
+    return watcher;
+}
+
 export function registerMetadataRefresh(
     panel: vscode.WebviewPanel,
     metadataPath: string | undefined,
